@@ -1,0 +1,12 @@
+# 依赖与构建产物
+node_modules/
+
+# 下载缓存与第三方源码（分级归档，不入库）
+dev/downloads/
+
+# 日志
+*.log
+
+# 系统文件
+.DS_Store
+Thumbs.db

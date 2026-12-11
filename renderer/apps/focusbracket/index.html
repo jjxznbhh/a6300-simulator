@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FocusBracket</title>
+<style>
+  :root { --bg:#0c0c10; --panel:#16161d; --line:#2a2a34; --text:#e8e8ee; --dim:#8a8a98; --acc:#4caf7d; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:"Segoe UI","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); min-height:100%; user-select:none; }
+  .page { padding:16px; }
+  header { display:flex; align-items:baseline; gap:10px; margin-bottom:14px; }
+  header h1 { font-size:20px; }
+  header .sub { font-size:11px; color:var(--dim); }
+  .row { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+  .row label { width:70px; font-size:14px; flex:0 0 auto; }
+  .row input[type=range] { flex:1; accent-color:var(--acc); }
+  .row .val { width:80px; text-align:right; font-family:Consolas,monospace; font-size:14px; color:#9ecbff; flex:0 0 auto; }
+  .hint { font-size:12px; color:var(--dim); line-height:1.6; margin-bottom:14px; }
+  .btns { display:flex; justify-content:space-between; }
+  .btns button { padding:10px 24px; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; border:1px solid var(--line); }
+  #btnStart { background:var(--acc); color:#07130c; border-color:var(--acc); }
+  #btnClose { background:#24242e; color:var(--text); }
+  /* 拍摄页 */
+  #shoot { position:relative; min-height:100%; }
+  .lv-bg { position:absolute; inset:0; background:linear-gradient(160deg,#6a7d8a 0%,#2c3a42 100%); }
+  .focus-rect { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:160px; height:110px; border:2px solid #7be0a0; }
+  .count { position:absolute; left:16px; top:10px; font-size:40px; font-weight:700; font-family:Consolas,monospace; }
+  .bar { position:absolute; left:16px; right:16px; bottom:52px; height:8px; background:rgba(0,0,0,.4); border-radius:4px; overflow:hidden; }
+  .bar > i { display:block; height:100%; background:var(--acc); width:0%; transition:width .2s; }
+  .status { position:absolute; left:16px; bottom:20px; font-size:13px; color:#cfe0ff; }
+</style>
+</head>
+<body>
+  <div class="page" id="settings">
+    <header><h1>FocusBracket</h1><span class="sub">对焦包围 · Sony Alpha 概念验证</span></header>
+    <div class="row"><label>张数 Frames</label><input type="range" id="frames" min="3" max="20" value="8"><span class="val" id="framesVal">8</span></div>
+    <div class="row"><label>步进 Step</label><input type="range" id="step" min="1" max="3" value="2"><span class="val" id="stepVal">medium</span></div>
+    <div class="hint">自动从当前对焦点开始，连续拍摄多张不同对焦距离的照片，供后期景深合成（focus stacking）。拍摄期间按 MENU 停止。</div>
+    <div class="btns">
+      <button id="btnClose">Close</button>
+      <button id="btnStart">Start</button>
+    </div>
+  </div>
+
+  <div id="shoot" style="display:none">
+    <div class="lv-bg"></div>
+    <div class="focus-rect"></div>
+    <div class="count" id="count">0</div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <script src="../openmemories-stub.js"></script>
+  <script>
+  (function () {
+    var OM = window.OpenMemories;
+    var shooting = false, timer = null, shot = 0, total = 0;
+    var $ = function (id) { return document.getElementById(id); };
+    var STEPS = ['fine', 'medium', 'coarse'];
+
+    function recalc() {
+      $('framesVal').textContent = $('frames').value;
+      $('stepVal').textContent = STEPS[parseInt($('step').value, 10) - 1];
+    }
+    $('frames').addEventListener('input', recalc);
+    $('step').addEventListener('input', recalc);
+    recalc();
+
+    function stop() {
+      shooting = false;
+      if (timer) { clearTimeout(timer); timer = null; }
+      $('shoot').style.display = 'none';
+      $('settings').style.display = 'block';
+    }
+
+    function start() {
+      total = parseInt($('frames').value, 10);
+      shot = 0;
+      $('settings').style.display = 'none';
+      $('shoot').style.display = 'block';
+      $('count').textContent = '0';
+      $('bar').style.width = '0%';
+      shooting = true;
+
+      function shoot() {
+        if (!shooting) return;
+        OM.camera.takePicture().then(function () {
+          if (!shooting) return;
+          shot++;
+          $('count').textContent = shot;
+          $('bar').style.width = (shot / total * 100) + '%';
+          $('status').textContent = shot >= total ? '完成 · Press MENU to exit' : '对焦偏移 ' + shot + '/' + total + ' · 剩余 ' + (total - shot);
+          if (shot >= total) { shooting = false; return; }
+          timer = setTimeout(shoot, 500);
+        });
+      }
+      shoot();
+    }
+
+    $('btnStart').addEventListener('click', start);
+    $('btnClose').addEventListener('click', stop);
+    window.addEventListener('devdeck:key', function (e) {
+      if (e.detail.key === 'menu') stop();
+    });
+  })();
+  </script>
+</body>
+</html>

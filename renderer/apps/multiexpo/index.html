@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MultiExpo</title>
+<style>
+  :root { --bg:#0c0c10; --text:#e8e8ee; --dim:#8a8a98; --acc:#ffb020; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:"Segoe UI","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); min-height:100%; user-select:none; overflow:hidden; }
+  #app { position:relative; min-height:100%; }
+  .lv-bg { position:absolute; inset:0; background:linear-gradient(160deg,#6a7d8a 0%,#2c3a42 100%); }
+  /* 已叠加层：用 mix-blend-mode 模拟四种混合模式 */
+  .stack { position:absolute; inset:0; opacity:.5; }
+  .layer { position:absolute; width:220px; height:150px; border-radius:8px; left:50%; top:50%; transform:translate(-50%,-50%); }
+  .layer:nth-child(1) { background:radial-gradient(circle at 30% 40%, #ffd86b 0%, rgba(255,216,107,0) 60%); }
+  .layer:nth-child(2) { background:radial-gradient(circle at 70% 60%, #7bd0ff 0%, rgba(123,208,255,0) 60%); }
+  .layer:nth-child(3) { background:radial-gradient(circle at 50% 30%, #ff9db0 0%, rgba(255,157,176,0) 60%); }
+  .hud { position:absolute; inset:0; pointer-events:none; }
+  .top { display:flex; justify-content:space-between; padding:10px 12px; }
+  .blend { background:rgba(0,0,0,.55); padding:5px 12px; border-radius:6px; font-weight:700; font-size:15px; }
+  .layers { background:rgba(0,0,0,.55); padding:5px 12px; border-radius:6px; font-size:13px; color:#cfe0ff; }
+  .ghost { position:absolute; left:12px; top:52px; font-size:11px; color:#d8e6ff; background:rgba(0,0,0,.45); padding:3px 8px; border-radius:5px; }
+  .tip { position:absolute; left:12px; right:12px; bottom:12px; font-size:10px; color:#cfd8ff; background:rgba(0,0,0,.5); padding:6px 10px; border-radius:6px; line-height:1.5; }
+  .done { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.6); flex-direction:column; gap:10px; }
+  .done .big { font-size:20px; font-weight:700; }
+  .done .small { font-size:12px; color:var(--dim); }
+</style>
+</head>
+<body>
+  <div id="app">
+    <div class="lv-bg"></div>
+    <div class="stack" id="stack"></div>
+    <div class="hud">
+      <div class="top">
+        <span class="blend" id="blend">FILM</span>
+        <span class="layers" id="layers">Layer 0</span>
+      </div>
+      <div class="ghost" id="ghost">Ghost 50%</div>
+      <div class="tip">快门=加一层 · ◀▶=混合模式 · ▲▼=Ghost透明度 · OK=完成 · 删除=撤销 · MENU=退出</div>
+    </div>
+    <div class="done" id="done">
+      <div class="big">已保存</div>
+      <div class="small" id="doneInfo">MULTIEXP/FILM/MEX00001.JPG</div>
+    </div>
+  </div>
+
+  <script src="../openmemories-stub.js"></script>
+  <script>
+  (function () {
+    var OM = window.OpenMemories;
+    var $ = function (id) { return document.getElementById(id); };
+    var BLENDS = ['FILM', 'AVERAGE', 'LIGHTEN', 'DARKEN'];
+    var BLEND_CSS = ['screen', 'normal', 'lighten', 'darken'];
+    var GHOSTS = [25, 50, 75];
+    var s = { blend: 0, ghost: 1, layers: 0, saved: 0 };
+
+    function render() {
+      $('blend').textContent = BLENDS[s.blend];
+      $('layers').textContent = 'Layer ' + s.layers;
+      $('ghost').textContent = 'Ghost ' + GHOSTS[s.ghost] + '%';
+      $('stack').style.opacity = (GHOSTS[s.ghost] / 100).toFixed(2);
+      $('stack').style.mixBlendMode = BLEND_CSS[s.blend];
+    }
+
+    function addLayer() {
+      OM.camera.takePicture().then(function () {
+        s.layers++;
+        var d = document.createElement('div');
+        d.className = 'layer';
+        var hue = (s.layers * 47) % 360;
+        d.style.background = 'radial-gradient(circle at ' + (20 + (s.layers % 5) * 15) + '% ' + (25 + (s.layers % 4) * 15) + '%, hsl(' + hue + ',80%,65%) 0%, rgba(0,0,0,0) 62%)';
+        $('stack').appendChild(d);
+        render();
+      });
+    }
+
+    function undo() {
+      if (s.layers > 0) {
+        s.layers--;
+        var st = $('stack');
+        if (st.lastChild) st.removeChild(st.lastChild);
+        render();
+      }
+    }
+
+    function finish() {
+      s.saved++;
+      $('doneInfo').textContent = 'MULTIEXP/' + BLENDS[s.blend] + '/MEX' + ('00000' + s.saved).slice(-5) + '.JPG';
+      $('done').style.display = 'flex';
+      setTimeout(function () { $('done').style.display = 'none'; }, 1600);
+    }
+
+    window.addEventListener('devdeck:key', function (e) {
+      var k = e.detail.key;
+      if (k === 'shutter_full') addLayer();
+      else if (k === 'left') { s.blend = (s.blend - 1 + 4) % 4; render(); }
+      else if (k === 'right') { s.blend = (s.blend + 1) % 4; render(); }
+      else if (k === 'up') { s.ghost = Math.min(2, s.ghost + 1); render(); }
+      else if (k === 'down') { s.ghost = Math.max(0, s.ghost - 1); render(); }
+      else if (k === 'ok') finish();
+      else if (k === 'delete') undo();
+    });
+
+    render();
+  })();
+  </script>
+</body>
+</html>

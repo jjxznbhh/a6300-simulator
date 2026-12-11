@@ -1,0 +1,14 @@
+{
+  "name": "a6300-simulator",
+  "productName": "a6300 DevDeck",
+  "version": "1.0.0",
+  "description": "Sony a6300 应用开发辅助模拟器：机身/屏幕/菜单/按键仿真 + App 运行沙箱（OpenMemories 桩 API）+ 开发文档",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>a6300 DevDeck</title>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">α</span>
+      <div class="brand-text">
+        <h1>a6300 DevDeck</h1>
+        <span class="sub">索尼 a6300 应用开发辅助模拟器</span>
+      </div>
+    </div>
+    <nav class="mode-tabs" id="modeTabs">
+      <button data-mode="liveview" class="active">取景</button>
+      <button data-mode="menu">菜单</button>
+      <button data-mode="app">应用</button>
+      <button data-mode="playback">回放</button>
+    </nav>
+    <div class="topbar-hint">点击机身按键交互</div>
+  </header>
+
+  <main class="layout">
+    <!-- ============ 左侧：机身仿真 ============ -->
+    <section class="camera-col">
+      <div class="camera" id="camera">
+        <!-- 顶面 -->
+        <div class="camera-top">
+          <div class="top-group left">
+            <div class="shutter-cluster">
+              <div class="power-switch" title="电源开关">
+                <span class="ps-off">OFF</span>
+                <span class="ps-thumb"></span>
+                <span class="ps-on">ON</span>
+              </div>
+              <button class="key shutter" data-key="shutter_full" title="快门（点击=全按，Shift+点击=半按）"></button>
+            </div>
+            <button class="key c1" data-key="c1" title="自定义键 C1">C1</button>
+          </div>
+
+          <div class="mode-dial" title="模式转盘（拍摄模式）">
+            <div class="md-inner">
+              <span class="md-tick"></span>
+              <em class="md-val" id="modeDialVal">M</em>
+            </div>
+          </div>
+
+          <div class="top-group right">
+            <div class="control-dial" title="顶部控制转盘（点击切换快门速度）">
+              <span class="cd-label" id="shutterVal">1/125</span>
+            </div>
+            <div class="ev-dial" title="曝光补偿转盘">
+              <span class="ev-label" id="evVal">±0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 背面 -->
+        <div class="camera-back">
+          <div class="evf" title="电子取景器"><span>EVF</span></div>
+
+          <div class="lcd-frame">
+            <div class="lcd" id="lcd">
+              <div class="screen" id="screen-liveview"></div>
+              <div class="screen" id="screen-menu"></div>
+              <div class="screen" id="screen-app"></div>
+              <div class="screen" id="screen-playback"></div>
+            </div>
+            <span class="lcd-badge">3.0" TFT</span>
+          </div>
+
+          <div class="controls">
+            <button class="key tall" data-key="menu" title="菜单">MENU</button>
+
+            <div class="ael-cluster" title="AEL 曝光锁定 / AF-MF 拨杆">
+              <button class="key" data-key="ael">AEL</button>
+              <div class="afmf-switch"><span>AF/MF</span></div>
+            </div>
+
+            <button class="key" data-key="fn" title="Fn 功能">Fn</button>
+
+            <div class="wheel" title="控制转盘（四方向 + OK）">
+              <button class="key dir up" data-key="up">▲</button>
+              <button class="key dir left" data-key="left">◀</button>
+              <button class="key ok" data-key="ok">OK</button>
+              <button class="key dir right" data-key="right">▶</button>
+              <button class="key dir down" data-key="down">▼</button>
+            </div>
+
+            <button class="key" data-key="c2" title="自定义键 C2">C2</button>
+            <button class="key play" data-key="play" title="回放">▶</button>
+            <button class="key trash" data-key="delete" title="删除（Back）">🗑</button>
+            <button class="key rec" data-key="movie" title="录像">REC</button>
+          </div>
+
+          <span class="model-label">ILCE-6300</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 右侧：辅助面板 ============ -->
+    <aside class="side-col">
+      <div class="panel">
+        <h2>按键事件</h2>
+        <ul class="key-log" id="keyLog">
+          <li class="placeholder">点击机身按键，事件会显示在这里并转发给 App。</li>
+        </ul>
+        <button class="mini-btn" id="btnClearLog">清空</button>
+      </div>
+
+      <div class="panel">
+        <h2>App 沙箱</h2>
+        <div class="sandbox-row">
+          <button class="mini-btn primary" id="btnLoadDemo">示例</button>
+          <button class="mini-btn" id="btnLoadTimelapse">TimeLapse</button>
+          <button class="mini-btn" id="btnLoadFocusBracket">FocusBracket</button>
+          <button class="mini-btn" id="btnLoadBetterManual">BetterManual</button>
+          <button class="mini-btn" id="btnLoadMultiExpo">MultiExpo</button>
+        </div>
+        <div class="sandbox-row">
+          <button class="mini-btn" id="btnPickHtml">选择 HTML 入口…</button>
+        </div>
+        <div class="sandbox-row url-row">
+          <input id="appUrl" placeholder="或输入 http(s):// URL" spellcheck="false" />
+          <button class="mini-btn" id="btnLoadUrl">加载</button>
+        </div>
+        <div class="status" id="appStatus">未加载 App。</div>
+      </div>
+
+      <div class="panel">
+        <h2>虚拟摄像头</h2>
+        <div class="sandbox-row">
+          <button class="mini-btn primary" id="btnVcamToggle">开启虚拟摄像头</button>
+        </div>
+        <div class="status" id="vcamStatus">未开启。</div>
+        <div class="url-row" id="vcamUrlRow" style="display:none">
+          <input id="vcamUrl" readonly spellcheck="false" />
+          <button class="mini-btn" id="btnVcamCopy">复制</button>
+        </div>
+        <div class="vcam-hint">把模拟器画面以 MJPEG 流输出：OBS「媒体源」或 VLC 打开上面的地址即可当作摄像头；再用 OBS「虚拟摄像机」即可变成系统摄像头设备。</div>
+      </div>
+
+      <div class="panel docs-panel">
+        <h2>开发文档</h2>
+        <div class="docs-tabs" id="docsTabs">
+          <button data-doc="compat" class="active">设备兼容</button>
+          <button data-doc="apps">开源 App</button>
+          <button data-doc="api">桩 API</button>
+        </div>
+        <div class="doc-content" id="docContent"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="js/keymap.js"></script>
+  <script src="js/screen.js"></script>
+  <script src="js/menu.js"></script>
+  <script src="js/sandbox.js"></script>
+  <script src="js/docs.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TimeLapse</title>
+<style>
+  :root { --bg:#0c0c10; --panel:#16161d; --line:#2a2a34; --text:#e8e8ee; --dim:#8a8a98; --acc:#f5791f; --acc2:#ffa14a; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:"Segoe UI","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); min-height:100%; user-select:none; }
+  #settings { padding:14px 16px; }
+  header { display:flex; align-items:baseline; gap:10px; margin-bottom:12px; }
+  header h1 { font-size:20px; }
+  header .sub { font-size:11px; color:var(--dim); }
+  .row { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .row label { width:64px; font-size:13px; color:var(--text); flex:0 0 auto; }
+  .row input[type=range] { flex:1; accent-color:var(--acc); }
+  .row .val { width:52px; text-align:right; font-family:Consolas,monospace; font-size:14px; color:var(--acc2); flex:0 0 auto; }
+  .info-row { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:12px; color:var(--dim); display:flex; gap:14px; align-items:center; margin-bottom:12px; }
+  .info-row b { color:var(--text); font-family:Consolas,monospace; }
+  .info-row select { background:#24242e; color:var(--text); border:1px solid var(--line); border-radius:5px; padding:2px 6px; }
+  .checks { display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px; }
+  .checks label { display:flex; align-items:center; gap:5px; font-size:13px; color:var(--text); }
+  .checks input { accent-color:var(--acc); }
+  .btns { display:flex; justify-content:space-between; margin-top:8px; }
+  .btns button { padding:9px 22px; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; border:1px solid var(--line); }
+  #btnStart { background:var(--acc); color:#180a00; border-color:var(--acc); }
+  #btnClose { background:#24242e; color:var(--text); }
+  #shoot { position:relative; min-height:100%; }
+  .lv-bg { position:absolute; inset:0; background:linear-gradient(160deg,#5a6b52 0%,#2c3527 100%); }
+  .count { position:absolute; left:14px; top:8px; font-size:44px; font-weight:700; font-family:Consolas,monospace; }
+  .remaining { position:absolute; left:14px; top:64px; font-size:18px; color:#cfe0ff; font-family:Consolas,monospace; }
+  .battery { position:absolute; right:14px; top:12px; font-size:20px; }
+  .end { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; padding:0 30px; background:rgba(0,0,0,.55); }
+  .end .big { font-size:22px; font-weight:700; }
+  .end .small { font-size:13px; color:var(--dim); }
+</style>
+</head>
+<body>
+  <div id="settings">
+    <header><h1>TimeLapse</h1><span class="sub">开源延时摄影 · 作者用 a6300 实测</span></header>
+
+    <div class="row"><label>Interval</label><input type="range" id="interval" min="1" max="60" value="10"><span class="val" id="intervalVal">10 s</span></div>
+    <div class="row"><label>Shots</label><input type="range" id="shots" min="1" max="500" value="100"><span class="val" id="shotsVal">100</span></div>
+
+    <div class="info-row">
+      <span>总时长 <b id="durationVal">16 min</b></span>
+      <span>视频 <b id="videoVal">4.2 s</b></span>
+      <span>fps <select id="fps"><option>24</option><option>25</option><option>30</option><option>60</option></select></span>
+    </div>
+
+    <div class="checks">
+      <label><input type="checkbox" id="ss" checked>SS</label>
+      <label><input type="checkbox" id="mf">MF</label>
+      <label><input type="checkbox" id="ael">AEL</label>
+      <label><input type="checkbox" id="brc3">BRC3</label>
+      <label><input type="checkbox" id="doff">DOFF</label>
+    </div>
+
+    <div class="row"><label>Delay</label><input type="range" id="delay" min="0" max="60" value="0"><span class="val" id="delayVal">0 s</span></div>
+
+    <div class="btns">
+      <button id="btnClose">Close</button>
+      <button id="btnStart">Start</button>
+    </div>
+  </div>
+
+  <div id="shoot" style="display:none">
+    <div class="lv-bg"></div>
+    <div class="count" id="count">0</div>
+    <div class="remaining" id="remaining"></div>
+    <div class="battery" id="battery">🔋 82%</div>
+    <div class="end" id="end" style="display:none">
+      <div class="big">完成</div>
+      <div class="small">Press MENU to exit</div>
+    </div>
+  </div>
+
+  <script src="../openmemories-stub.js"></script>
+  <script>
+  (function () {
+    var OM = window.OpenMemories;
+    var shooting = false;
+    var timer = null;
+    var shotCount = 0;
+    var $ = function (id) { return document.getElementById(id); };
+
+    function fmtSec(s) {
+      s = Math.round(s);
+      if (s < 60) return s + ' s';
+      if (s < 3600) { var m = Math.floor(s / 60); var r = s % 60; return r ? m + ' min ' + r + ' s' : m + ' min'; }
+      var h = Math.floor(s / 3600); var m2 = Math.round((s % 3600) / 60); return h + ' h ' + m2 + ' min';
+    }
+
+    function recalc() {
+      var interval = parseInt($('interval').value, 10);
+      var shots = parseInt($('shots').value, 10);
+      var fps = parseInt($('fps').value, 10);
+      $('intervalVal').textContent = interval + ' s';
+      $('shotsVal').textContent = shots;
+      $('delayVal').textContent = $('delay').value + ' s';
+      $('durationVal').textContent = fmtSec(interval * shots);
+      $('videoVal').textContent = (shots / fps).toFixed(1) + ' s';
+      $('battery').textContent = '🔋 ' + OM.properties.get('BATTERY') + '%';
+    }
+
+    ['interval', 'shots', 'delay'].forEach(function (id) {
+      $(id).addEventListener('input', recalc);
+    });
+    $('fps').addEventListener('change', recalc);
+    recalc();
+
+    function stop() {
+      shooting = false;
+      if (timer) { clearTimeout(timer); timer = null; }
+      $('shoot').style.display = 'none';
+      $('settings').style.display = 'block';
+      $('end').style.display = 'none';
+    }
+
+    function start() {
+      var interval = parseInt($('interval').value, 10) * 1000;
+      var shots = parseInt($('shots').value, 10);
+      var delay = parseInt($('delay').value, 10) * 1000;
+      shotCount = 0;
+      $('settings').style.display = 'none';
+      $('shoot').style.display = 'block';
+      $('end').style.display = 'none';
+      $('count').textContent = '0';
+      shooting = true;
+
+      function shoot() {
+        if (!shooting) return;
+        OM.camera.takePicture().then(function () {
+          if (!shooting) return;
+          shotCount++;
+          $('count').textContent = shotCount;
+          var left = (shots - shotCount) * (interval / 1000);
+          $('remaining').textContent = shotCount >= shots ? '' : '剩余 ' + fmtSec(left);
+          if (shotCount >= shots) {
+            shooting = false;
+            $('end').style.display = 'flex';
+          } else {
+            timer = setTimeout(shoot, interval);
+          }
+        });
+      }
+
+      timer = setTimeout(shoot, delay);
+    }
+
+    $('btnStart').addEventListener('click', start);
+    $('btnClose').addEventListener('click', stop);
+
+    // MENU 键停止（与真实 TimeLapse 一致）
+    window.addEventListener('devdeck:key', function (e) {
+      if (e.detail.key === 'menu') stop();
+    });
+  })();
+  </script>
+</body>
+</html>

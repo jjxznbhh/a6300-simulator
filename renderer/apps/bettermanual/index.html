@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BetterManual</title>
+<style>
+  :root { --bg:#0c0c10; --panel:#16161d; --line:#2a2a34; --text:#e8e8ee; --dim:#8a8a98; --acc:#ffb020; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:"Segoe UI","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); min-height:100%; user-select:none; }
+  #app { position:relative; min-height:100%; padding:12px; }
+  .lv-bg { position:absolute; inset:0; background:linear-gradient(160deg,#5a6b52 0%,#2c3527 100%); }
+  .grid { position:absolute; inset:0; display:none; pointer-events:none; }
+  .grid::before, .grid::after { content:""; position:absolute; background:rgba(255,255,255,.28); }
+  .grid::before { left:33.3%; top:0; bottom:0; width:1px; box-shadow:66.6vw 0 0 rgba(255,255,255,.28); }
+  .grid::after { top:33.3%; left:0; right:0; height:1px; box-shadow:0 66.6vh 0 rgba(255,255,255,.28); }
+  .top { position:relative; display:flex; justify-content:space-between; align-items:center; }
+  .mode { background:rgba(0,0,0,.5); padding:5px 12px; border-radius:6px; font-weight:700; font-size:16px; cursor:pointer; }
+  .burst { background:rgba(0,0,0,.5); padding:5px 10px; border-radius:6px; font-size:13px; cursor:pointer; color:#cfe0ff; }
+  .hist { position:absolute; right:12px; bottom:96px; width:140px; height:70px; background:rgba(0,0,0,.45); border-radius:6px; display:none; padding:6px; }
+  .hist i { display:inline-block; width:8px; margin-right:1px; background:#ffb020; vertical-align:bottom; }
+  .params { position:absolute; left:12px; right:12px; bottom:14px; display:flex; gap:8px; }
+  .param { flex:1; background:rgba(0,0,0,.5); border:1px solid transparent; border-radius:8px; padding:8px 6px; text-align:center; }
+  .param .lbl { font-size:10px; color:var(--dim); letter-spacing:1px; }
+  .param .val { font-size:17px; font-weight:700; font-family:Consolas,monospace; margin-top:2px; }
+  .param.sel { border-color:var(--acc); background:rgba(255,176,32,.15); }
+  .tip { position:absolute; left:12px; top:56px; font-size:11px; color:#d8e6ff; background:rgba(0,0,0,.4); padding:4px 8px; border-radius:5px; }
+</style>
+</head>
+<body>
+  <div id="app">
+    <div class="lv-bg"></div>
+    <div class="grid" id="grid"></div>
+    <div class="hist" id="hist"></div>
+
+    <div class="top">
+      <span class="mode" id="mode">M</span>
+      <span class="burst" id="burst">单张</span>
+    </div>
+    <div class="tip" id="tip">▼ 选参数 · ◀▶ 改值 · OK 自动ISO · ▲ 显示</div>
+
+    <div class="params">
+      <div class="param" data-i="0"><div class="lbl">SHUTTER</div><div class="val" id="p0">1/125</div></div>
+      <div class="param" data-i="1"><div class="lbl">APERTURE</div><div class="val" id="p1">F2.8</div></div>
+      <div class="param" data-i="2"><div class="lbl">ISO</div><div class="val" id="p2">400</div></div>
+      <div class="param" data-i="3"><div class="lbl">EV</div><div class="val" id="p3">±0</div></div>
+    </div>
+  </div>
+
+  <script src="../openmemories-stub.js"></script>
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var SHUTTERS = ['1/4000','1/2000','1/1000','1/500','1/250','1/125','1/60','1/30','1/15','1/8','1/4','1/2','1"'];
+    var APERTURES = ['F1.8','F2.0','F2.8','F3.5','F4.0','F5.6','F8.0','F11','F16','F22'];
+    var ISOS = ['100','200','400','800','1600','3200','6400','12800','25600'];
+    var EVS = ['-3','-2','-1','±0','+1','+2','+3'];
+    var BURSTS = ['单张', '连拍·Lo', '连拍·Hi'];
+    var state = { sel: 0, isoAuto: false, burst: 0, view: 0 };
+    var vals = [5, 2, 2, 3]; // 索引
+    var mf = false;
+
+    function fmtShutter(i) { return SHUTTERS[i]; }
+    function fmtIso(i) { return state.isoAuto ? 'AUTO' : ISOS[i]; }
+    function fmtEv(i) { return EVS[i] + 'EV'; }
+
+    function render() {
+      $('p0').textContent = fmtShutter(vals[0]);
+      $('p1').textContent = APERTURES[vals[1]];
+      $('p2').textContent = fmtIso(vals[2]);
+      $('p3').textContent = fmtEv(vals[3]);
+      $('mode').textContent = mf ? 'MF' : 'M';
+      $('burst').textContent = BURSTS[state.burst];
+      document.querySelectorAll('.param').forEach(function (p) {
+        p.classList.toggle('sel', parseInt(p.dataset.i, 10) === state.sel);
+      });
+      $('grid').style.display = state.view === 1 ? 'block' : 'none';
+      $('hist').style.display = state.view >= 1 ? 'block' : 'none';
+      drawHist();
+    }
+
+    function drawHist() {
+      var h = $('hist'); h.innerHTML = '';
+      var peaks = [3,5,4,7,9,6,4,5,8,10,7,5,3,2,1];
+      peaks.forEach(function (v) {
+        var i = document.createElement('i');
+        i.style.height = (v * 5) + 'px';
+        h.appendChild(i);
+      });
+    }
+
+    function changeSel(v) {
+      vals[state.sel] = Math.max(0, Math.min(maxOf(state.sel), vals[state.sel] + v));
+      render();
+    }
+    function maxOf(i) { return [SHUTTERS.length - 1, APERTURES.length - 1, ISOS.length - 1, EVS.length - 1][i]; }
+
+    function key(k) {
+      if (k === 'down') { state.sel = (state.sel + 1) % 4; render(); }
+      else if (k === 'left') changeSel(-1);
+      else if (k === 'right') changeSel(1);
+      else if (k === 'ok') { if (state.sel === 2) { state.isoAuto = !state.isoAuto; render(); } else if (state.sel === 1) { mf = !mf; render(); } }
+      else if (k === 'up') { state.view = (state.view + 1) % 2; render(); }
+      else if (k === 'menu' || k === 'delete') { $('tip').textContent = '（真机：删除键退出）'; }
+    }
+
+    $('mode').addEventListener('click', function () { mf = !mf; render(); });
+    $('burst').addEventListener('click', function () { state.burst = (state.burst + 1) % 3; render(); });
+    document.querySelectorAll('.param').forEach(function (p) {
+      p.addEventListener('click', function () { state.sel = parseInt(p.dataset.i, 10); render(); });
+    });
+
+    window.addEventListener('devdeck:key', function (e) { key(e.detail.key); });
+    render();
+  })();
+  </script>
+</body>
+</html>

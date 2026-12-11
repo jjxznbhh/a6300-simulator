@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DevDeck 示例 App</title>
+  <style>
+    :root { --bg:#101014; --card:#1b1b22; --line:#2e2e38; --text:#e8e8ee; --dim:#8a8a98; --acc:#f5791f; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body {
+      font-family:"Segoe UI","Microsoft YaHei",sans-serif;
+      background:var(--bg); color:var(--text); min-height:100%;
+      padding:14px; user-select:none;
+    }
+    header {
+      display:flex; align-items:center; justify-content:space-between;
+      margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid var(--line);
+    }
+    header h1 { font-size:16px; }
+    header .badge { font-size:10px; color:var(--acc); border:1px solid var(--acc);
+      padding:2px 8px; border-radius:10px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px;
+      padding:12px; margin-bottom:10px; }
+    .card h3 { font-size:12px; color:var(--dim); text-transform:uppercase;
+      letter-spacing:1px; margin-bottom:8px; }
+    .row { display:flex; justify-content:space-between; padding:4px 0;
+      font-size:13px; border-bottom:1px dashed #23232c; }
+    .row:last-child { border-bottom:none; }
+    .row .v { color:#9ecbff; font-family:Consolas,monospace; }
+    #keys { font-family:Consolas,monospace; font-size:12px; color:#c9d6ff; min-height:22px; }
+    #keys .k { color:var(--acc); font-weight:600; }
+    .btn {
+      display:inline-block; margin:4px 6px 0 0; padding:9px 16px; cursor:pointer;
+      background:var(--acc); color:#180a00; border:none; border-radius:8px;
+      font-size:14px; font-weight:600;
+    }
+    .btn:active { transform:translateY(1px); }
+    .btn.ghost { background:#24242e; color:var(--text); border:1px solid var(--line); }
+    #result { margin-top:8px; font-size:13px; color:#7bd88f; min-height:18px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>DevDeck 示例 App</h1>
+    <span class="badge">OpenMemories 桩</span>
+  </header>
+
+  <div class="card">
+    <h3>设备信息（deviceInfo）</h3>
+    <div id="device"></div>
+  </div>
+
+  <div class="card">
+    <h3>相机属性（properties）</h3>
+    <div id="props"></div>
+  </div>
+
+  <div class="card">
+    <h3>按键事件（devdeck:key）</h3>
+    <div id="keys">尚未收到按键 —— 点击左侧机身按键试试。</div>
+  </div>
+
+  <div class="card">
+    <h3>拍摄（camera）</h3>
+    <button class="btn" id="shoot">📷 拍照</button>
+    <button class="btn ghost" id="media">🖼 读取最新照片</button>
+    <div id="result"></div>
+  </div>
+
+  <script src="../openmemories-stub.js"></script>
+  <script>
+    (function () {
+      var OM = window.OpenMemories;
+
+      // 设备信息
+      document.getElementById('device').innerHTML =
+        '<div class="row"><span>型号</span><span class="v">' + OM.deviceInfo.getModelName() + '</span></div>' +
+        '<div class="row"><span>序列号</span><span class="v">' + OM.deviceInfo.getSerialNumber() + '</span></div>' +
+        '<div class="row"><span>固件</span><span class="v">Ver.' + OM.deviceInfo.getFirmwareVersion() + '</span></div>' +
+        '<div class="row"><span>屏幕</span><span class="v">' + OM.display.getActiveDisplayInfo().width + '×' +
+          OM.display.getActiveDisplayInfo().height + '</span></div>';
+
+      // 属性
+      document.getElementById('props').innerHTML =
+        '<div class="row"><span>快门</span><span class="v">' + OM.properties.getShutter() + '</span></div>' +
+        '<div class="row"><span>光圈</span><span class="v">' + OM.properties.getAperture() + '</span></div>' +
+        '<div class="row"><span>ISO</span><span class="v">' + OM.properties.getISO() + '</span></div>' +
+        '<div class="row"><span>模式</span><span class="v">' + OM.properties.get('MODE') + '</span></div>';
+
+      // 按键事件
+      var keysEl = document.getElementById('keys');
+      var firstKey = true;
+      window.addEventListener('devdeck:key', function (e) {
+        var d = e.detail;
+        if (firstKey) { keysEl.innerHTML = ''; firstKey = false; }
+        var line = document.createElement('div');
+        line.innerHTML = '<span class="k">' + d.key + '</span> · ' + d.state;
+        keysEl.insertBefore(line, keysEl.firstChild);
+      });
+
+      // 拍照
+      document.getElementById('shoot').addEventListener('click', function () {
+        OM.camera.takePicture().then(function (r) {
+          document.getElementById('result').textContent = '✓ 已拍摄：' + r.filename;
+        });
+      });
+
+      // 读取媒体
+      document.getElementById('media').addEventListener('click', function () {
+        var imgs = OM.media.queryNewestImages(3);
+        document.getElementById('result').textContent =
+          '最新照片：' + imgs.map(function (i) { return i.filename; }).join('、');
+      });
+    })();
+  </script>
+</body>
+</html>
